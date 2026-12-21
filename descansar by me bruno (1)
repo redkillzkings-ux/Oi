@@ -1,0 +1,52 @@
+local TweenService = game:GetService("TweenService")
+local tool = script.Parent
+tool.RequiresHandle = false
+
+
+local PARA_TRAS = 58
+local RECUO = 0.2
+local ALTURA = -0.25
+local PARA_DENTRO = 45
+
+local info = TweenInfo.new(0.25, Enum.EasingStyle.Sine)
+local soldas = {}
+
+local function soltar()
+	for solda, junta in soldas do
+		junta.Enabled = true
+		solda:Destroy()
+	end
+	table.clear(soldas)
+end
+
+tool.Equipped:Connect(function()
+	soltar()
+	local torso = tool.Parent:FindFirstChild("Torso")
+	if not torso then return end
+
+
+	for nome, lado in {["Right Shoulder"] = 1, ["Left Shoulder"] = -1} do
+		local junta = torso:FindFirstChild(nome)
+		if junta then
+
+			local solda = Instance.new("Weld")
+			solda.Name = "Pose " .. nome
+			solda.Part0 = junta.Part0
+			solda.Part1 = junta.Part1
+			solda.C0 = junta.C0
+			solda.C1 = junta.C1
+			solda.Parent = torso
+			junta.Enabled = false
+			soldas[solda] = junta
+
+			local tras = PARA_TRAS
+			local giro = CFrame.Angles(math.rad(-tras), 0, 0)
+				* CFrame.Angles(0, 0, math.rad(-PARA_DENTRO * lado))
+			local alvo = CFrame.new(junta.C0.Position + Vector3.new(0, ALTURA, RECUO)) * giro * junta.C0.Rotation
+			TweenService:Create(solda, info, {C0 = alvo}):Play()
+		end
+	end
+	print("by me bruno")
+end)
+
+tool.Unequipped:Connect(soltar)
