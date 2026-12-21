@@ -1,0 +1,1091 @@
+-- Sistema de TopBar estilo Tevez
+-- Feito por FX_alysson0
+-- Modificado por IamNotLuis
+-- Coloque em StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+----------------------------------------------------
+-- DESIGN
+----------------------------------------------------
+local DESIGN = {
+    Padrao       = Color3.fromRGB(65,65,65),
+    Ativado      = Color3.fromRGB(0,160,255),
+    Texto        = Color3.fromRGB(255,255,255),
+    Transparencia = 0.3,
+    BgEscuro     = Color3.fromRGB(18,18,18),
+    BgMedio      = Color3.fromRGB(28,28,28),
+    Borda        = Color3.fromRGB(55,55,55),
+    Verde        = Color3.fromRGB(60,200,60),
+    VerdeBg      = Color3.fromRGB(20,70,20),
+    Vermelho     = Color3.fromRGB(210,40,40),
+    Amarelo      = Color3.fromRGB(200,160,20),
+}
+
+----------------------------------------------------
+-- SONS
+----------------------------------------------------
+local function CriarSom(id, volume)
+    local som = Instance.new("Sound")
+    som.SoundId = "rbxassetid://"..id
+    som.Volume = volume
+    som.Parent = player:WaitForChild("PlayerGui")
+    return som
+end
+
+local SomClick = CriarSom(12221967, 0.5)
+local SomAbrir = CriarSom(9118823102, 0.6)
+local SomFechar = CriarSom(9118823102, 0.6)
+
+----------------------------------------------------
+-- ANIMAÇÃO
+----------------------------------------------------
+local function Animar(obj, props, tempo)
+    local tween = TweenService:Create(
+        obj,
+        TweenInfo.new(tempo or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        props
+    )
+    tween:Play()
+    return tween
+end
+
+local function Cantos(obj, r)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, r or 8)
+    c.Parent = obj
+end
+
+local function Borda(obj, cor, esp)
+    local s = Instance.new("UIStroke")
+    s.Color = cor or DESIGN.Borda
+    s.Thickness = esp or 1.5
+    s.Parent = obj
+end
+
+local function FormatarDinheiro(v)
+    if v >= 1000000 then return string.format("R$%.1fM", v/1000000)
+    elseif v >= 1000 then return string.format("R$%.1fK", v/1000)
+    else return "R$"..tostring(v) end
+end
+
+----------------------------------------------------
+-- GUI BASE
+----------------------------------------------------
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SistemaUltraProFX"
+screenGui.IgnoreGuiInset = true
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+----------------------------------------------------
+-- RELOGIO CENTRAL (estilo das prints)
+----------------------------------------------------
+local clockBg = Instance.new("Frame")
+clockBg.Size = UDim2.new(0,175,0,38)
+clockBg.Position = UDim2.new(0.5,-87,0,8)
+clockBg.BackgroundColor3 = DESIGN.BgEscuro
+clockBg.BorderSizePixel = 0
+clockBg.Parent = screenGui
+Cantos(clockBg, 20)
+Borda(clockBg, DESIGN.Borda, 1.5)
+
+local clockIcone = Instance.new("TextLabel")
+clockIcone.Size = UDim2.new(0,30,1,0)
+clockIcone.Position = UDim2.new(0,8,0,0)
+clockIcone.BackgroundTransparency = 1
+clockIcone.Text = "⏱"
+clockIcone.TextSize = 16
+clockIcone.Font = Enum.Font.GothamBold
+clockIcone.TextColor3 = DESIGN.Texto
+clockIcone.TextXAlignment = Enum.TextXAlignment.Center
+clockIcone.TextYAlignment = Enum.TextYAlignment.Center
+clockIcone.Parent = clockBg
+
+local clockLabel = Instance.new("TextLabel")
+clockLabel.Size = UDim2.new(1,-42,1,0)
+clockLabel.Position = UDim2.new(0,38,0,0)
+clockLabel.BackgroundTransparency = 1
+clockLabel.Text = "00:00:00"
+clockLabel.TextSize = 15
+clockLabel.Font = Enum.Font.GothamBold
+clockLabel.TextColor3 = DESIGN.Texto
+clockLabel.TextXAlignment = Enum.TextXAlignment.Left
+clockLabel.TextYAlignment = Enum.TextYAlignment.Center
+clockLabel.Parent = clockBg
+
+-- Atualizar relógio
+task.spawn(function()
+    while true do
+        local t = math.floor(workspace:GetServerTimeNow()) % 86400
+        clockLabel.Text = string.format("%02d:%02d:%02d",
+            math.floor(t/3600),
+            math.floor((t%3600)/60),
+            t%60
+        )
+        task.wait(1)
+    end
+end)
+
+----------------------------------------------------
+-- PAINEL DO PLAYER (canto superior esquerdo)
+----------------------------------------------------
+local painelW, painelH = 285, 108
+
+local painel = Instance.new("Frame")
+painel.Size = UDim2.new(0,painelW,0,painelH)
+painel.Position = UDim2.new(0,12,0,58)
+painel.BackgroundColor3 = DESIGN.BgEscuro
+painel.BorderSizePixel = 0
+painel.Parent = screenGui
+Cantos(painel, 10)
+Borda(painel, DESIGN.Borda, 1.5)
+
+-- Seta abrir/fechar
+local painelAberto = true
+local arrowBtn = Instance.new("TextButton")
+arrowBtn.Size = UDim2.new(0,20,0,36)
+arrowBtn.Position = UDim2.new(0,8,0,76)
+arrowBtn.BackgroundColor3 = DESIGN.BgEscuro
+arrowBtn.Text = "<"
+arrowBtn.TextColor3 = DESIGN.Texto
+arrowBtn.TextSize = 13
+arrowBtn.Font = Enum.Font.GothamBold
+arrowBtn.BorderSizePixel = 0
+arrowBtn.AutoButtonColor = false
+arrowBtn.Parent = screenGui
+Cantos(arrowBtn, 6)
+Borda(arrowBtn, DESIGN.Borda, 1)
+
+arrowBtn.MouseButton1Click:Connect(function()
+    SomClick:Play()
+    painelAberto = not painelAberto
+    arrowBtn.Text = painelAberto and "<" or ">"
+    Animar(painel, {
+        Position = UDim2.new(0, painelAberto and 12 or (-painelW-5), 0, 58)
+    }, 0.25)
+end)
+
+-- Avatar
+local avatarBg = Instance.new("Frame")
+avatarBg.Size = UDim2.new(0,62,0,62)
+avatarBg.Position = UDim2.new(0,10,0,10)
+avatarBg.BackgroundColor3 = Color3.fromRGB(30,30,30)
+avatarBg.BorderSizePixel = 0
+avatarBg.Parent = painel
+Cantos(avatarBg, 31)
+Borda(avatarBg, DESIGN.Borda, 1.5)
+
+local avatarImg = Instance.new("ImageLabel")
+avatarImg.Size = UDim2.new(1,0,1,0)
+avatarImg.BackgroundTransparency = 1
+avatarImg.Image = Players:GetUserThumbnailAsync(
+    player.UserId,
+    Enum.ThumbnailType.HeadShot,
+    Enum.ThumbnailSize.Size60x60
+)
+avatarImg.Parent = avatarBg
+Cantos(avatarImg, 31)
+
+-- Nome [REC] @Player
+local nomeLabel = Instance.new("TextLabel")
+nomeLabel.Size = UDim2.new(1,-82,0,20)
+nomeLabel.Position = UDim2.new(0,78,0,8)
+nomeLabel.BackgroundTransparency = 1
+nomeLabel.Text = "[REC] @"..player.Name
+nomeLabel.TextColor3 = DESIGN.Texto
+nomeLabel.TextSize = 13
+nomeLabel.Font = Enum.Font.GothamBold
+nomeLabel.TextXAlignment = Enum.TextXAlignment.Left
+nomeLabel.TextYAlignment = Enum.TextYAlignment.Center
+nomeLabel.Parent = painel
+
+-- Cargo (conecta ao leaderstats se existir)
+local cargoLabel = Instance.new("TextLabel")
+cargoLabel.Size = UDim2.new(1,-82,0,16)
+cargoLabel.Position = UDim2.new(0,78,0,28)
+cargoLabel.BackgroundTransparency = 1
+cargoLabel.Text = "Recruta"
+cargoLabel.TextColor3 = Color3.fromRGB(160,160,160)
+cargoLabel.TextSize = 11
+cargoLabel.Font = Enum.Font.Gotham
+cargoLabel.TextXAlignment = Enum.TextXAlignment.Left
+cargoLabel.TextYAlignment = Enum.TextYAlignment.Center
+cargoLabel.Parent = painel
+
+-- Barra HP (vermelha)
+local hpBg = Instance.new("Frame")
+hpBg.Size = UDim2.new(1,-82,0,12)
+hpBg.Position = UDim2.new(0,78,0,48)
+hpBg.BackgroundColor3 = Color3.fromRGB(45,10,10)
+hpBg.BorderSizePixel = 0
+hpBg.Parent = painel
+Cantos(hpBg, 5)
+
+local hpFill = Instance.new("Frame")
+hpFill.Size = UDim2.new(1,0,1,0)
+hpFill.BackgroundColor3 = DESIGN.Vermelho
+hpFill.BorderSizePixel = 0
+hpFill.Parent = hpBg
+Cantos(hpFill, 5)
+
+-- Barra Stamina (verde)
+local staBg = Instance.new("Frame")
+staBg.Size = UDim2.new(1,-82,0,12)
+staBg.Position = UDim2.new(0,78,0,64)
+staBg.BackgroundColor3 = Color3.fromRGB(10,40,10)
+staBg.BorderSizePixel = 0
+staBg.Parent = painel
+Cantos(staBg, 5)
+
+local staFill = Instance.new("Frame")
+staFill.Size = UDim2.new(0.75,0,1,0)
+staFill.BackgroundColor3 = DESIGN.Verde
+staFill.BorderSizePixel = 0
+staFill.Parent = staBg
+Cantos(staFill, 5)
+
+-- Atualizar HP
+RunService.Heartbeat:Connect(function()
+    if humanoid then
+        local r = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
+        hpFill.Size = UDim2.new(r, 0, 1, 0)
+        if r > 0.6 then
+            hpFill.BackgroundColor3 = DESIGN.Vermelho
+        elseif r > 0.3 then
+            hpFill.BackgroundColor3 = Color3.fromRGB(210,140,20)
+        else
+            hpFill.BackgroundColor3 = Color3.fromRGB(255,20,20)
+        end
+    end
+end)
+
+player.CharacterAdded:Connect(function(c)
+    character = c
+    humanoid = c:WaitForChild("Humanoid")
+end)
+
+----------------------------------------------------
+-- ICONES DO PAINEL (linha de baixo)
+----------------------------------------------------
+local iconesData = {
+    {emoji="🛒", nome="Loja"},
+    {emoji="⚙️", nome="Config"},
+    {emoji="📋", nome="KillLog"},
+    {emoji="🧍", nome="Anim"},
+    {emoji="🔴", nome="Extra"},
+    {emoji="📻", nome="Radio"},
+}
+
+local iconRow = Instance.new("Frame")
+iconRow.Size = UDim2.new(1,-8,0,30)
+iconRow.Position = UDim2.new(0,4,1,-34)
+iconRow.BackgroundTransparency = 1
+iconRow.BorderSizePixel = 0
+iconRow.Parent = painel
+
+local iconLayout = Instance.new("UIListLayout", iconRow)
+iconLayout.FillDirection = Enum.FillDirection.Horizontal
+iconLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+iconLayout.Padding = UDim.new(0,4)
+
+local iconesBtns = {}
+for _, d in ipairs(iconesData) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0,35,0,28)
+    btn.BackgroundColor3 = Color3.fromRGB(35,35,35)
+    btn.Text = d.emoji
+    btn.TextSize = 15
+    btn.Font = Enum.Font.GothamBold
+    btn.TextColor3 = DESIGN.Texto
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Parent = iconRow
+    Cantos(btn, 16)
+    Borda(btn, DESIGN.Borda, 1)
+
+    btn.MouseEnter:Connect(function()
+        Animar(btn, {BackgroundColor3 = Color3.fromRGB(60,60,60)}, 0.1)
+    end)
+    btn.MouseLeave:Connect(function()
+        Animar(btn, {BackgroundColor3 = Color3.fromRGB(35,35,35)}, 0.1)
+    end)
+
+    iconesBtns[d.nome] = btn
+end
+
+----------------------------------------------------
+-- DINHEIRO (canto inferior esquerdo)
+----------------------------------------------------
+local moneyFrame = Instance.new("Frame")
+moneyFrame.Size = UDim2.new(0,158,0,48)
+moneyFrame.Position = UDim2.new(0,12,1,-62)
+moneyFrame.BackgroundColor3 = DESIGN.VerdeBg
+moneyFrame.BorderSizePixel = 0
+moneyFrame.Parent = screenGui
+Cantos(moneyFrame, 24)
+Borda(moneyFrame, DESIGN.Verde, 2)
+
+local moneyGrad = Instance.new("UIGradient")
+moneyGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(35,105,35)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(15,55,15)),
+})
+moneyGrad.Rotation = 90
+moneyGrad.Parent = moneyFrame
+
+local coinBg = Instance.new("Frame")
+coinBg.Size = UDim2.new(0,40,0,40)
+coinBg.Position = UDim2.new(0,4,0.5,-20)
+coinBg.BackgroundColor3 = DESIGN.Amarelo
+coinBg.BorderSizePixel = 0
+coinBg.Parent = moneyFrame
+Cantos(coinBg, 20)
+
+local coinIcon = Instance.new("TextLabel")
+coinIcon.Size = UDim2.new(1,0,1,0)
+coinIcon.BackgroundTransparency = 1
+coinIcon.Text = "💵"
+coinIcon.TextSize = 20
+coinIcon.Font = Enum.Font.GothamBold
+coinIcon.TextXAlignment = Enum.TextXAlignment.Center
+coinIcon.TextYAlignment = Enum.TextYAlignment.Center
+coinIcon.Parent = coinBg
+
+local moneyLabel = Instance.new("TextLabel")
+moneyLabel.Size = UDim2.new(1,-52,1,0)
+moneyLabel.Position = UDim2.new(0,50,0,0)
+moneyLabel.BackgroundTransparency = 1
+moneyLabel.Text = "R$0"
+moneyLabel.TextSize = 17
+moneyLabel.Font = Enum.Font.GothamBlack
+moneyLabel.TextColor3 = DESIGN.Texto
+moneyLabel.TextXAlignment = Enum.TextXAlignment.Left
+moneyLabel.TextYAlignment = Enum.TextYAlignment.Center
+moneyLabel.Parent = moneyFrame
+
+-- Conectar dinheiro ao leaderstats
+local function ConectarDinheiro()
+    local ls = player:FindFirstChild("leaderstats")
+    if ls then
+        local cash = ls:FindFirstChild("Cash")
+            or ls:FindFirstChild("Money")
+            or ls:FindFirstChild("Dinheiro")
+        if cash then
+            moneyLabel.Text = FormatarDinheiro(cash.Value)
+            cash.Changed:Connect(function(v)
+                moneyLabel.Text = FormatarDinheiro(v)
+                Animar(moneyFrame, {Size=UDim2.new(0,168,0,52), Position=UDim2.new(0,8,1,-66)}, 0.08)
+                task.delay(0.1, function()
+                    Animar(moneyFrame, {Size=UDim2.new(0,158,0,48), Position=UDim2.new(0,12,1,-62)}, 0.15)
+                end)
+            end)
+            return true
+        end
+    end
+    return false
+end
+
+if not ConectarDinheiro() then
+    player.ChildAdded:Connect(function()
+        task.wait(0.1)
+        ConectarDinheiro()
+    end)
+end
+
+----------------------------------------------------
+-- LOJA DE GAMEPASSES
+----------------------------------------------------
+local lojaFrame = Instance.new("Frame")
+lojaFrame.Size = UDim2.new(0,520,0,420)
+lojaFrame.Position = UDim2.new(0.5,-260,1,0)
+lojaFrame.BackgroundColor3 = Color3.fromRGB(18,18,18)
+lojaFrame.Visible = false
+lojaFrame.BorderSizePixel = 0
+lojaFrame.ZIndex = 10
+lojaFrame.Parent = screenGui
+Cantos(lojaFrame, 14)
+Borda(lojaFrame, DESIGN.Verde, 2)
+
+local lojaTitulo = Instance.new("TextLabel")
+lojaTitulo.Size = UDim2.new(1,0,0,50)
+lojaTitulo.BackgroundTransparency = 1
+lojaTitulo.Text = "GAMEPASSES"
+lojaTitulo.TextColor3 = DESIGN.Texto
+lojaTitulo.Font = Enum.Font.GothamBlack
+lojaTitulo.TextSize = 22
+lojaTitulo.ZIndex = 11
+lojaTitulo.Parent = lojaFrame
+
+local btnSairLoja = Instance.new("TextButton")
+btnSairLoja.Size = UDim2.new(0,80,0,30)
+btnSairLoja.Position = UDim2.new(1,-90,1,-42)
+btnSairLoja.BackgroundTransparency = 1
+btnSairLoja.Text = "< Sair"
+btnSairLoja.TextColor3 = DESIGN.Texto
+btnSairLoja.Font = Enum.Font.GothamBold
+btnSairLoja.TextSize = 14
+btnSairLoja.BorderSizePixel = 0
+btnSairLoja.ZIndex = 11
+btnSairLoja.Parent = lojaFrame
+
+-- Painel lateral de detalhes (igual às prints)
+local detalhePanel = Instance.new("Frame")
+detalhePanel.Size = UDim2.new(0,180,1,0)
+detalhePanel.Position = UDim2.new(1,8,0,0)
+detalhePanel.BackgroundColor3 = Color3.fromRGB(18,18,18)
+detalhePanel.BorderSizePixel = 0
+detalhePanel.Visible = false
+detalhePanel.ZIndex = 10
+detalhePanel.Parent = lojaFrame
+Cantos(detalhePanel, 14)
+Borda(detalhePanel, DESIGN.Verde, 2)
+
+local detalheNome = Instance.new("TextLabel")
+detalheNome.Size = UDim2.new(1,-10,0,30)
+detalheNome.Position = UDim2.new(0,5,0,10)
+detalheNome.BackgroundTransparency = 1
+detalheNome.Text = "VIP"
+detalheNome.TextColor3 = DESIGN.Texto
+detalheNome.Font = Enum.Font.GothamBlack
+detalheNome.TextSize = 18
+detalheNome.ZIndex = 11
+detalheNome.Parent = detalhePanel
+
+local detalhePreco = Instance.new("TextLabel")
+detalhePreco.Size = UDim2.new(1,-10,0,20)
+detalhePreco.Position = UDim2.new(0,5,0,40)
+detalhePreco.BackgroundTransparency = 1
+detalhePreco.Text = "R$:730"
+detalhePreco.TextColor3 = DESIGN.Verde
+detalhePreco.Font = Enum.Font.GothamBold
+detalhePreco.TextSize = 14
+detalhePreco.ZIndex = 11
+detalhePreco.Parent = detalhePanel
+
+local detalheImg = Instance.new("ImageLabel")
+detalheImg.Size = UDim2.new(0,100,0,100)
+detalheImg.Position = UDim2.new(0.5,-50,0,65)
+detalheImg.BackgroundColor3 = Color3.fromRGB(38,38,38)
+detalheImg.ZIndex = 11
+detalheImg.Parent = detalhePanel
+Cantos(detalheImg, 50)
+
+local detalheDesc = Instance.new("TextLabel")
+detalheDesc.Size = UDim2.new(1,-10,0,70)
+detalheDesc.Position = UDim2.new(0,5,0,175)
+detalheDesc.BackgroundTransparency = 1
+detalheDesc.Text = "Uma gamepass com benefícios únicos que vão melhorar a sua experiência."
+detalheDesc.TextColor3 = Color3.fromRGB(200,200,200)
+detalheDesc.Font = Enum.Font.Gotham
+detalheDesc.TextSize = 12
+detalheDesc.TextWrapped = true
+detalheDesc.ZIndex = 11
+detalheDesc.Parent = detalhePanel
+
+local btnComprar = Instance.new("TextButton")
+btnComprar.Size = UDim2.new(1,-20,0,40)
+btnComprar.Position = UDim2.new(0,10,1,-55)
+btnComprar.BackgroundColor3 = DESIGN.Verde
+btnComprar.Text = "Comprar"
+btnComprar.TextColor3 = DESIGN.Texto
+btnComprar.Font = Enum.Font.GothamBold
+btnComprar.TextSize = 16
+btnComprar.BorderSizePixel = 0
+btnComprar.ZIndex = 11
+btnComprar.Parent = detalhePanel
+Cantos(btnComprar, 20)
+
+local containerItens = Instance.new("ScrollingFrame")
+containerItens.Size = UDim2.new(1,-20,1,-70)
+containerItens.Position = UDim2.new(0,10,0,60)
+containerItens.CanvasSize = UDim2.new(0,0,0,0)
+containerItens.ScrollBarThickness = 4
+containerItens.ScrollBarImageColor3 = DESIGN.Verde
+containerItens.BackgroundTransparency = 1
+containerItens.BorderSizePixel = 0
+containerItens.ZIndex = 11
+containerItens.Parent = lojaFrame
+
+local grid = Instance.new("UIGridLayout", containerItens)
+grid.CellSize = UDim2.new(0,148,0,140)
+grid.CellPadding = UDim2.new(0,10,0,12)
+
+local gridPad = Instance.new("UIPadding", containerItens)
+gridPad.PaddingLeft = UDim.new(0,4)
+gridPad.PaddingTop = UDim.new(0,6)
+
+grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    containerItens.CanvasSize = UDim2.new(0,0,0,grid.AbsoluteContentSize.Y+12)
+end)
+
+local Gamepasses = {
+    {"⭐ VIP",         1693504942, 730,  "Uma gamepass com benefícios únicos que vão melhorar a sua experiência."},
+    {"📻 RÁDIO",       1691694738, 150,  "Ouça músicas enquanto joga com o Rádio exclusivo."},
+    {"🔫 AK DOURADA",  1692384618, 300,  "Arma exclusiva dourada com skin única no jogo."},
+    {"🛡️ COLETE",      1693824520, 250,  "Proteja-se com o colete exclusivo e durável."},
+    {"🏍️ MOTO",        1691184917, 250,  "Ande pela cidade com sua moto exclusiva."},
+    {"💰 INVESTIDOR",  1693546457, 500,  "Ganhe bônus de dinheiro ao longo do jogo."},
+}
+
+local idSelecionado = nil
+
+local function CriarItem(nome, id, preco, desc)
+    local itemBase = Instance.new("Frame")
+    itemBase.BackgroundColor3 = Color3.fromRGB(28,28,28)
+    itemBase.BorderSizePixel = 0
+    itemBase.ZIndex = 11
+    itemBase.Parent = containerItens
+    Cantos(itemBase, 12)
+    Borda(itemBase, DESIGN.Borda, 1)
+
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.new(0,80,0,80)
+    img.Position = UDim2.new(0.5,-40,0,8)
+    img.BackgroundColor3 = Color3.fromRGB(38,38,38)
+    img.Image = "rbxthumb://type=GamePass&id="..tostring(id).."&w=150&h=150"
+    img.BorderSizePixel = 0
+    img.ZIndex = 12
+    img.Parent = itemBase
+    Cantos(img, 40)
+
+    local txtNome = Instance.new("TextLabel")
+    txtNome.Size = UDim2.new(1,-8,0,22)
+    txtNome.Position = UDim2.new(0,4,0,92)
+    txtNome.BackgroundTransparency = 1
+    txtNome.Text = nome
+    txtNome.TextColor3 = DESIGN.Texto
+    txtNome.Font = Enum.Font.GothamMedium
+    txtNome.TextSize = 12
+    txtNome.TextWrapped = true
+    txtNome.ZIndex = 12
+    txtNome.Parent = itemBase
+
+    local btnPreco = Instance.new("TextButton")
+    btnPreco.Size = UDim2.new(0.85,0,0,28)
+    btnPreco.Position = UDim2.new(0.075,0,1,-34)
+    btnPreco.BackgroundColor3 = Color3.fromRGB(0,170,0)
+    btnPreco.TextColor3 = DESIGN.Texto
+    btnPreco.Font = Enum.Font.GothamBold
+    btnPreco.TextSize = 13
+    btnPreco.BorderSizePixel = 0
+    btnPreco.ZIndex = 12
+    btnPreco.Parent = itemBase
+    Cantos(btnPreco, 8)
+
+    local possui = false
+    pcall(function()
+        possui = MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+    end)
+
+    if possui then
+        btnPreco.Text = "✓ COMPRADO"
+        btnPreco.BackgroundColor3 = Color3.fromRGB(0,120,255)
+        btnPreco.AutoButtonColor = false
+    else
+        btnPreco.Text = "R$:"..preco
+    end
+
+    -- Clique no item: mostrar painel de detalhes
+    itemBase.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            SomClick:Play()
+            idSelecionado = id
+            detalheNome.Text = nome
+            detalhePreco.Text = "R$:"..preco
+            detalheImg.Image = "rbxthumb://type=GamePass&id="..tostring(id).."&w=150&h=150"
+            detalheDesc.Text = desc
+            detalhePanel.Visible = true
+
+            if possui then
+                btnComprar.Text = "✓ COMPRADO"
+                btnComprar.BackgroundColor3 = Color3.fromRGB(0,120,255)
+            else
+                btnComprar.Text = "Comprar"
+                btnComprar.BackgroundColor3 = DESIGN.Verde
+            end
+        end
+    end)
+
+    btnPreco.MouseButton1Click:Connect(function()
+        SomClick:Play()
+        if possui then return end
+        Animar(btnPreco, {Size = UDim2.new(0.9,0,0,30)}, 0.08)
+        task.wait(0.08)
+        Animar(btnPreco, {Size = UDim2.new(0.85,0,0,28)}, 0.08)
+        MarketplaceService:PromptGamePassPurchase(player, id)
+    end)
+end
+
+for _, info in ipairs(Gamepasses) do
+    CriarItem(info[1], info[2], info[3], info[4])
+end
+
+btnComprar.MouseButton1Click:Connect(function()
+    if idSelecionado then
+        SomClick:Play()
+        MarketplaceService:PromptGamePassPurchase(player, idSelecionado)
+    end
+end)
+
+local lojaAberta = false
+
+local function AbrirLoja()
+    SomAbrir:Play()
+    lojaFrame.Visible = true
+    Animar(lojaFrame, {Position = UDim2.new(0.5,-260,0.5,-210)}, 0.35)
+    lojaAberta = true
+end
+
+local function FecharLoja()
+    SomFechar:Play()
+    detalhePanel.Visible = false
+    Animar(lojaFrame, {Position = UDim2.new(0.5,-260,1,0)}, 0.3)
+    task.wait(0.32)
+    lojaFrame.Visible = false
+    lojaAberta = false
+end
+
+btnSairLoja.MouseButton1Click:Connect(FecharLoja)
+iconesBtns["Loja"].MouseButton1Click:Connect(function()
+    if lojaAberta then FecharLoja() else AbrirLoja() end
+end)
+
+----------------------------------------------------
+-- CONFIGURAÇÕES
+----------------------------------------------------
+local configFrame = Instance.new("Frame")
+configFrame.Size = UDim2.new(0,420,0,320)
+configFrame.Position = UDim2.new(0.5,-210,1,0)
+configFrame.BackgroundColor3 = Color3.fromRGB(18,18,18)
+configFrame.Visible = false
+configFrame.BorderSizePixel = 0
+configFrame.ZIndex = 10
+configFrame.Parent = screenGui
+Cantos(configFrame, 14)
+Borda(configFrame, DESIGN.Verde, 2)
+
+local configTitulo = Instance.new("TextLabel")
+configTitulo.Size = UDim2.new(1,0,0,48)
+configTitulo.BackgroundTransparency = 1
+configTitulo.Text = "Configurações"
+configTitulo.TextColor3 = DESIGN.Texto
+configTitulo.Font = Enum.Font.GothamBlack
+configTitulo.TextSize = 20
+configTitulo.TextXAlignment = Enum.TextXAlignment.Left
+configTitulo.Position = UDim2.new(0,16,0,0)
+configTitulo.ZIndex = 11
+configTitulo.Parent = configFrame
+
+local btnVoltarConfig = Instance.new("TextButton")
+btnVoltarConfig.Size = UDim2.new(0,90,0,30)
+btnVoltarConfig.Position = UDim2.new(1,-100,1,-42)
+btnVoltarConfig.BackgroundTransparency = 1
+btnVoltarConfig.Text = "< Voltar"
+btnVoltarConfig.TextColor3 = DESIGN.Texto
+btnVoltarConfig.Font = Enum.Font.GothamBold
+btnVoltarConfig.TextSize = 14
+btnVoltarConfig.BorderSizePixel = 0
+btnVoltarConfig.ZIndex = 11
+btnVoltarConfig.Parent = configFrame
+
+-- Sistemas internos
+local TexturasOriginais = {}
+local function RemoverTexturas(state)
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Texture") or obj:IsA("Decal") then
+            if state then
+                if TexturasOriginais[obj] == nil then TexturasOriginais[obj] = obj.Transparency end
+                obj.Transparency = 1
+            else
+                if TexturasOriginais[obj] then obj.Transparency = TexturasOriginais[obj] end
+            end
+        end
+    end
+end
+
+local function RemoverEfeitos(state)
+    for _, obj in ipairs(Lighting:GetDescendants()) do
+        if obj:IsA("PostEffect") then obj.Enabled = not state end
+    end
+end
+
+local function LowGraphics(state)
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and state then
+            obj.Material = Enum.Material.SmoothPlastic
+            obj.Reflectance = 0
+        end
+    end
+end
+
+local configItens = {
+    {secao="Desempenho"},
+    {nome="Modo Batata",    func=LowGraphics},
+    {nome="Remover Detalhes", func=RemoverTexturas},
+    {nome="Remover Sombras", func=function(s) Lighting.GlobalShadows = not s end},
+    {secao="Sons"},
+    {nome="Desativar Rádio", func=function(s) end},
+}
+
+local yOff = 56
+for _, item in ipairs(configItens) do
+    if item.secao then
+        local sec = Instance.new("TextLabel")
+        sec.Size = UDim2.new(1,-20,0,18)
+        sec.Position = UDim2.new(0,16,0,yOff)
+        sec.BackgroundTransparency = 1
+        sec.Text = item.secao
+        sec.TextColor3 = Color3.fromRGB(170,170,170)
+        sec.Font = Enum.Font.Gotham
+        sec.TextSize = 13
+        sec.TextXAlignment = Enum.TextXAlignment.Left
+        sec.ZIndex = 11
+        sec.Parent = configFrame
+        yOff += 22
+    else
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1,-20,0,26)
+        row.Position = UDim2.new(0,10,0,yOff)
+        row.BackgroundTransparency = 1
+        row.ZIndex = 11
+        row.Parent = configFrame
+
+        local tog = Instance.new("TextButton")
+        tog.Size = UDim2.new(0,24,0,24)
+        tog.Position = UDim2.new(0,0,0,1)
+        tog.BackgroundColor3 = Color3.fromRGB(180,30,30)
+        tog.Text = "X"
+        tog.TextColor3 = DESIGN.Texto
+        tog.TextSize = 12
+        tog.Font = Enum.Font.GothamBold
+        tog.BorderSizePixel = 0
+        tog.ZIndex = 12
+        tog.Parent = row
+        Cantos(tog, 4)
+
+        local nomeLbl = Instance.new("TextLabel")
+        nomeLbl.Size = UDim2.new(1,-32,1,0)
+        nomeLbl.Position = UDim2.new(0,30,0,0)
+        nomeLbl.BackgroundTransparency = 1
+        nomeLbl.Text = item.nome
+        nomeLbl.TextColor3 = Color3.fromRGB(220,220,220)
+        nomeLbl.Font = Enum.Font.Gotham
+        nomeLbl.TextSize = 13
+        nomeLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nomeLbl.ZIndex = 11
+        nomeLbl.Parent = row
+
+        local ativo = false
+        tog.MouseButton1Click:Connect(function()
+            SomClick:Play()
+            ativo = not ativo
+            tog.BackgroundColor3 = ativo and Color3.fromRGB(30,150,30) or Color3.fromRGB(180,30,30)
+            tog.Text = ativo and "✓" or "X"
+            item.func(ativo)
+        end)
+
+        yOff += 30
+    end
+end
+
+-- Slider Distância de Lente
+local lensLabel = Instance.new("TextLabel")
+lensLabel.Size = UDim2.new(1,-20,0,22)
+lensLabel.Position = UDim2.new(0,16,0,yOff+8)
+lensLabel.BackgroundTransparency = 1
+lensLabel.Text = "Distância de Lente"
+lensLabel.TextColor3 = DESIGN.Texto
+lensLabel.Font = Enum.Font.GothamBoldItalic
+lensLabel.TextSize = 15
+lensLabel.TextXAlignment = Enum.TextXAlignment.Left
+lensLabel.ZIndex = 11
+lensLabel.Parent = configFrame
+
+local sliderBg = Instance.new("Frame")
+sliderBg.Size = UDim2.new(1,-30,0,8)
+sliderBg.Position = UDim2.new(0,15,0,yOff+36)
+sliderBg.BackgroundColor3 = Color3.fromRGB(60,60,60)
+sliderBg.BorderSizePixel = 0
+sliderBg.ZIndex = 11
+sliderBg.Parent = configFrame
+Cantos(sliderBg, 4)
+
+local sliderFill = Instance.new("Frame")
+sliderFill.Size = UDim2.new(0.25,0,1,0)
+sliderFill.BackgroundColor3 = Color3.fromRGB(200,200,200)
+sliderFill.BorderSizePixel = 0
+sliderFill.ZIndex = 12
+sliderFill.Parent = sliderBg
+Cantos(sliderFill, 4)
+
+local sliderDot = Instance.new("Frame")
+sliderDot.Size = UDim2.new(0,16,0,16)
+sliderDot.Position = UDim2.new(0.25,-8,0.5,-8)
+sliderDot.BackgroundColor3 = DESIGN.Vermelho
+sliderDot.BorderSizePixel = 0
+sliderDot.ZIndex = 13
+sliderDot.Parent = sliderBg
+Cantos(sliderDot, 8)
+
+local configAberta = false
+
+local function AbrirConfig()
+    SomAbrir:Play()
+    configFrame.Visible = true
+    Animar(configFrame, {Position = UDim2.new(0.5,-210,0.5,-160)}, 0.35)
+    configAberta = true
+end
+
+local function FecharConfig()
+    SomFechar:Play()
+    Animar(configFrame, {Position = UDim2.new(0.5,-210,1,0)}, 0.3)
+    task.wait(0.32)
+    configFrame.Visible = false
+    configAberta = false
+end
+
+btnVoltarConfig.MouseButton1Click:Connect(FecharConfig)
+iconesBtns["Config"].MouseButton1Click:Connect(function()
+    if configAberta then FecharConfig() else AbrirConfig() end
+end)
+
+----------------------------------------------------
+-- KILL LOG
+----------------------------------------------------
+local killLog = {}
+local killFrame = Instance.new("Frame")
+killFrame.Size = UDim2.new(0,480,0,360)
+killFrame.Position = UDim2.new(0.5,-240,1,0)
+killFrame.BackgroundColor3 = Color3.fromRGB(18,18,18)
+killFrame.Visible = false
+killFrame.BorderSizePixel = 0
+killFrame.ZIndex = 10
+killFrame.Parent = screenGui
+Cantos(killFrame, 14)
+Borda(killFrame, DESIGN.Verde, 2)
+
+local killTitulo = Instance.new("TextLabel")
+killTitulo.Size = UDim2.new(1,0,0,48)
+killTitulo.BackgroundTransparency = 1
+killTitulo.Text = "KILL LOG - Histórico"
+killTitulo.TextColor3 = DESIGN.Texto
+killTitulo.Font = Enum.Font.GothamBlack
+killTitulo.TextSize = 20
+killTitulo.TextXAlignment = Enum.TextXAlignment.Left
+killTitulo.Position = UDim2.new(0,16,0,0)
+killTitulo.ZIndex = 11
+killTitulo.Parent = killFrame
+
+local btnSairKill = Instance.new("TextButton")
+btnSairKill.Size = UDim2.new(0,80,0,30)
+btnSairKill.Position = UDim2.new(1,-90,1,-42)
+btnSairKill.BackgroundTransparency = 1
+btnSairKill.Text = "< Sair"
+btnSairKill.TextColor3 = DESIGN.Texto
+btnSairKill.Font = Enum.Font.GothamBold
+btnSairKill.TextSize = 14
+btnSairKill.BorderSizePixel = 0
+btnSairKill.ZIndex = 11
+btnSairKill.Parent = killFrame
+
+local killScroll = Instance.new("ScrollingFrame")
+killScroll.Size = UDim2.new(1,-20,1,-65)
+killScroll.Position = UDim2.new(0,10,0,55)
+killScroll.BackgroundTransparency = 1
+killScroll.CanvasSize = UDim2.new(0,0,0,0)
+killScroll.ScrollBarThickness = 4
+killScroll.ScrollBarImageColor3 = DESIGN.Verde
+killScroll.BorderSizePixel = 0
+killScroll.ZIndex = 11
+killScroll.Parent = killFrame
+
+local killList = Instance.new("UIListLayout", killScroll)
+killList.Padding = UDim.new(0,4)
+
+local killVazio = Instance.new("TextLabel")
+killVazio.Size = UDim2.new(1,0,0,30)
+killVazio.BackgroundTransparency = 1
+killVazio.Text = "Nenhuma kill registrada ainda."
+killVazio.TextColor3 = Color3.fromRGB(140,140,140)
+killVazio.Font = Enum.Font.Gotham
+killVazio.TextSize = 13
+killVazio.ZIndex = 12
+killVazio.Parent = killScroll
+
+local killAberto = false
+
+local function AbrirKill()
+    SomAbrir:Play()
+    killFrame.Visible = true
+    Animar(killFrame, {Position = UDim2.new(0.5,-240,0.5,-180)}, 0.35)
+    killAberto = true
+end
+
+local function FecharKill()
+    SomFechar:Play()
+    Animar(killFrame, {Position = UDim2.new(0.5,-240,1,0)}, 0.3)
+    task.wait(0.32)
+    killFrame.Visible = false
+    killAberto = false
+end
+
+btnSairKill.MouseButton1Click:Connect(FecharKill)
+iconesBtns["KillLog"].MouseButton1Click:Connect(function()
+    if killAberto then FecharKill() else AbrirKill() end
+end)
+
+-- Função para adicionar kill (chame de outro script via BindableEvent ou diretamente)
+local function AdicionarKill(texto)
+    killVazio.Visible = false
+    table.insert(killLog, texto)
+    local entry = Instance.new("TextLabel")
+    entry.Size = UDim2.new(1,0,0,26)
+    entry.BackgroundTransparency = 1
+    entry.Text = "• "..texto
+    entry.TextColor3 = Color3.fromRGB(200,200,200)
+    entry.Font = Enum.Font.Gotham
+    entry.TextSize = 13
+    entry.TextXAlignment = Enum.TextXAlignment.Left
+    entry.ZIndex = 12
+    entry.Parent = killScroll
+    killScroll.CanvasSize = UDim2.new(0,0,0,killList.AbsoluteContentSize.Y+10)
+end
+
+----------------------------------------------------
+-- POLICHINELOS (JJs) - botão ⚡ do painel original
+----------------------------------------------------
+local contador = 0
+local ativoPoli = false
+
+local contadorLabel = Instance.new("TextLabel")
+contadorLabel.Size = UDim2.new(0,220,0,44)
+contadorLabel.Position = UDim2.new(0.5,-110,0.82,0)
+contadorLabel.BackgroundColor3 = DESIGN.BgEscuro
+contadorLabel.TextColor3 = DESIGN.Texto
+contadorLabel.Text = "JJs: 0"
+contadorLabel.Font = Enum.Font.GothamBlack
+contadorLabel.TextSize = 18
+contadorLabel.Visible = false
+contadorLabel.BorderSizePixel = 0
+contadorLabel.ZIndex = 10
+contadorLabel.Parent = screenGui
+Cantos(contadorLabel, 10)
+Borda(contadorLabel, DESIGN.Borda, 1.5)
+
+local btnReset = Instance.new("TextButton")
+btnReset.Size = UDim2.new(0,160,0,34)
+btnReset.Position = UDim2.new(0.5,-80,0.9,0)
+btnReset.BackgroundColor3 = Color3.fromRGB(160,50,0)
+btnReset.Text = "Reiniciar JJs"
+btnReset.TextColor3 = DESIGN.Texto
+btnReset.Font = Enum.Font.GothamBold
+btnReset.TextSize = 14
+btnReset.Visible = false
+btnReset.BorderSizePixel = 0
+btnReset.ZIndex = 10
+btnReset.Parent = screenGui
+Cantos(btnReset, 8)
+
+btnReset.MouseButton1Click:Connect(function()
+    SomClick:Play()
+    contador = 0
+    contadorLabel.Text = "JJs: 0"
+end)
+
+-- Botão JJs no painel
+iconesBtns["Extra"].MouseButton1Click:Connect(function()
+    SomClick:Play()
+    ativoPoli = not ativoPoli
+    contadorLabel.Visible = ativoPoli
+    btnReset.Visible = ativoPoli
+
+    if ativoPoli then
+        task.spawn(function()
+            while ativoPoli do
+                contador += 1
+                contadorLabel.Text = "JJs: "..contador
+                local char = player.Character
+                if char and char:FindFirstChild("Humanoid") then
+                    char.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+                task.wait(1)
+            end
+        end)
+    end
+end)
+
+----------------------------------------------------
+-- BOTÕES DIREITA (correr, mira, agarrar)
+----------------------------------------------------
+local rightBtns = {
+    {icon="🏃", y=70},
+    {icon="🎯", y=130},
+    {icon="✊", y=190},
+}
+
+for _, d in ipairs(rightBtns) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0,50,0,50)
+    b.Position = UDim2.new(1,-62,0,d.y)
+    b.BackgroundColor3 = Color3.fromRGB(35,35,35)
+    b.Text = d.icon
+    b.TextSize = 22
+    b.Font = Enum.Font.GothamBold
+    b.TextColor3 = DESIGN.Texto
+    b.BorderSizePixel = 0
+    b.AutoButtonColor = false
+    b.Parent = screenGui
+    Cantos(b, 25)
+    Borda(b, DESIGN.Borda, 1.5)
+    b.MouseEnter:Connect(function() Animar(b, {BackgroundColor3=Color3.fromRGB(60,60,60)}, 0.1) end)
+    b.MouseLeave:Connect(function() Animar(b, {BackgroundColor3=Color3.fromRGB(35,35,35)}, 0.1) end)
+end
+
+----------------------------------------------------
+-- BOTÃO VERDE MOVER (canto inferior direito)
+----------------------------------------------------
+local moveBtn = Instance.new("TextButton")
+moveBtn.Size = UDim2.new(0,78,0,78)
+moveBtn.Position = UDim2.new(1,-94,1,-96)
+moveBtn.BackgroundColor3 = Color3.fromRGB(55,130,55)
+moveBtn.Text = "▲"
+moveBtn.TextColor3 = DESIGN.Texto
+moveBtn.TextSize = 30
+moveBtn.Font = Enum.Font.GothamBlack
+moveBtn.BorderSizePixel = 0
+moveBtn.AutoButtonColor = false
+moveBtn.Parent = screenGui
+Cantos(moveBtn, 39)
+Borda(moveBtn, Color3.fromRGB(80,170,80), 2)
+
+moveBtn.MouseButton1Down:Connect(function()
+    Animar(moveBtn, {BackgroundColor3=Color3.fromRGB(40,100,40)}, 0.08)
+end)
+moveBtn.MouseButton1Up:Connect(function()
+    Animar(moveBtn, {BackgroundColor3=Color3.fromRGB(55,130,55)}, 0.08)
+end)
+
+----------------------------------------------------
+-- FECHAR TUDO COM ESC
+----------------------------------------------------
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.Escape then
+        if lojaAberta then FecharLoja() end
+        if configAberta then FecharConfig() end
+        if killAberto then FecharKill() end
+    end
+end)
+
+-- FX_alysson0 | 24/02/2026
